@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Expense & Budget Analytics</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="topbar">
+        <div class="container">
+            <h1>Expense & Budget Analytics</h1>
+            <p>Full Stack Personal Finance Tracker • Python + Flask + SQLite</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Top KPI Summary Cards -->
+        <section class="kpi-grid">
+            <div class="card">
+                <span class="kpi-label">Total Monthly Budget</span>
+                <h2 class="kpi-value">₹{{ "%.2f"|format(total_budget) }}</h2>
+            </div>
+            <div class="card">
+                <span class="kpi-label">Total Spent</span>
+                <h2 class="kpi-value spent">₹{{ "%.2f"|format(total_spent) }}</h2>
+            </div>
+            <div class="card">
+                <span class="kpi-label">Remaining Balance</span>
+                <h2 class="kpi-value {{ 'danger-text' if remaining_budget < 0 else 'safe-text' }}">
+                    ₹{{ "%.2f"|format(remaining_budget) }}
+                </h2>
+            </div>
+        </section>
+
+        <!-- Forms: Add Expense & Update Budget -->
+        <section class="forms-grid">
+            <div class="card">
+                <h3>Log New Expense</h3>
+                <form action="{{ url_for('add_expense') }}" method="POST" class="stack-form">
+                    <input type="text" name="title" placeholder="Description (e.g., Lunch, Bus Pass)" required>
+                    <div class="row-inputs">
+                        <input type="number" step="0.01" min="1" name="amount" placeholder="Amount (₹)" required>
+                        <input type="date" name="expense_date" value="{{ today }}" required>
+                    </div>
+                    <select name="category" required>
+                        {% for cat in categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn-primary">Add Expense</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>Adjust Category Budget</h3>
+                <form action="{{ url_for('update_budget') }}" method="POST" class="stack-form">
+                    <select name="category" required>
+                        {% for cat in categories %}
+                        <option value="{{ cat }}">{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="number" step="100" min="0" name="monthly_limit" placeholder="New Monthly Limit (₹)" required>
+                    <button type="submit" class="btn-secondary">Update Limit</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Category Analytics & Progress Bars -->
+        <section class="card section-gap">
+            <h3>Category Budget Health</h3>
+            <div class="analytics-list">
+                {% for item in analytics %}
+                <div class="analytics-item">
+                    <div class="analytics-header">
+                        <strong>{{ item.category }}</strong>
+                        <span>
+                            ₹{{ "%.0f"|format(item.spent) }} / ₹{{ "%.0f"|format(item.limit) }}
+                            ({{ item.raw_percent }}%)
+                            {% if item.status == 'danger' %}
+                                <span class="badge badge-danger">Over Budget</span>
+                            {% elif item.status == 'warning' %}
+                                <span class="badge badge-warning">Near Limit (80%+)</span>
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill {{ item.status }}" style="width: {{ item.percent }}%;"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- Expense History Table -->
+        <section class="card section-gap">
+            <div class="table-header">
+                <h3>Transaction History</h3>
+                <form method="GET" action="{{ url_for('index') }}">
+                    <select name="category" onchange="this.form.submit()">
+                        <option value="All" {{ 'selected' if selected_category == 'All' }}>All Categories</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat }}" {{ 'selected' if selected_category == cat }}>{{ cat }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+
+            {% if expenses %}
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th>Category</th>
+                        <th>Amount</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for exp in expenses %}
+                    <tr>
+                        <td>{{ exp.expense_date }}</td>
+                        <td>{{ exp.title }}</td>
+                        <td><span class="tag">{{ exp.category }}</span></td>
+                        <td><strong>₹{{ "%.2f"|format(exp.amount) }}</strong></td>
+                        <td>
+                            <form action="{{ url_for('delete_expense', expense_id=exp.id) }}" method="POST">
+                                <button type="submit" class="btn-delete">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="empty-state">No expenses recorded for this filter yet. Add your first transaction above!</p>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>
